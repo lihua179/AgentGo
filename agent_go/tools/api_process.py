@@ -230,4 +230,11 @@ def list_sessions() -> Dict[str, str]:
     return _manager.list_sessions()
 
 
+def handle_signal(signum, frame):
+    print(f"接收到关闭进程信号 {signum}, 闭所有powershell程序...")
+    stop_all_session()
 
+
+# 注册信号处理函数
+signal.signal(signal.SIGINT, handle_signal)  # Ctrl+C
+signal.signal(signal.SIGTERM, handle_signal)  # kill命令默认发送的信号
