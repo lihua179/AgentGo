@@ -491,7 +491,7 @@ if __name__ == '__main__':
 
         prompt = ""
 
-        chat_api = ChatAPI(api_key='sk-adfd6add67614d71afdb463fb124f545',
+        chat_api = ChatAPI(api_key='sk-xxx',
                            base_url="https://api.deepseek.com",  # Example: Use OpenAI directly
                            model='deepseek-reasoner',
                            prompt=prompt,

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "browser-mcp": {
+      "command": "python",
+      "args": [
+        "C:/your/path/browser/server.py"
+      ],
+      "env": {
+        "PYTHONPATH": "C:/your/path/browser"
+      }
+    }
+  }
+}

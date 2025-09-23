@@ -9,7 +9,7 @@ import os
 from agent_go.tool import logger, setup_logging
 from agent_go.chat_api import ChatAPI
 from agent_go.agent_runner import AgentRunner, ToolRegistry
-from agent_go.tools import system, filesystem, api_browser, api_process, vision, sequential_think
+from agent_go.tools import system, filesystem, api_browser, api_process, vision, sequential_think, mcp_tools
 #
 def load_system_prompt() -> str:
     """从文件加载系统指令"""
@@ -34,9 +34,9 @@ def main():
 
     # 2. 加载系统指令
     system_prompt = load_system_prompt()
-    API_KEY = "sk-"  # 请替换为您的有效 API Key
-    BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    MODEL_NAME = "qwen-plus"
+    API_KEY = "xxx"  # 请替换为您的有效 API Key
+    BASE_URL = "https://open.bigmodel.cn/api/coding/paas/v4"
+    MODEL_NAME = "glm-4.5"
 
     # 3. 初始化对话 API
     chat_api = ChatAPI(
@@ -45,25 +45,45 @@ def main():
         model=MODEL_NAME,
         prompt=system_prompt,
         token_max=128000,  # 为上下文保留合理的 token 数量
-        load_his='task101'  # 为这次任务添加主题名，同时也作为历史对话文件名，如果文件存在，则加载历史对话，否则当作新的一次对话
+        load_his='task001'  # 为这次任务添加主题名，同时也作为历史对话文件名，如果文件存在，则加载历史对话，否则当作新的一次对话
     )
+
+    # 3.1. 初始化MCP服务器（使用简化同步调用）
+    try:
+        logger.info("开始初始化MCP服务器...")
+        from agent_go.tools.mcp_simple_sync import initialize_mcp_tools_simple, list_mcp_servers_simple, list_mcp_tools_simple
+
+        mcp_init_success = initialize_mcp_tools_simple()
+        if mcp_init_success:
+            logger.info("MCP服务器初始化成功")
+            # 列出可用的MCP服务器和工具
+            servers = list_mcp_servers_simple()
+            logger.info(f"已注册的MCP服务器: {servers}")
+
+            tools = list_mcp_tools_simple()
+            for server, tool_list in tools.items():
+                logger.info(f"服务器 '{server}' 提供的工具: {tool_list}")
+        else:
+            logger.warning("MCP服务器初始化失败，将使用本地工具")
+    except Exception as e:
+        logger.error(f"MCP服务器初始化异常: {e}")
 
     # 4. 初始化并注册工具
     tool_registry = ToolRegistry()
     # tool_registry.register(websearch, "websearch")
     tool_registry.register(system, "system")  # 注册新的 system 工具集
     tool_registry.register(filesystem, "filesystem")  # 注册文件系统工具集
-    tool_registry.register(api_browser, "api_browser")  # 注册文件系统工具集
-    tool_registry.register(api_process, "api_process")
+    # tool_registry.register(api_browser, "api_browser")  # 注册文件系统工具集
+    # tool_registry.register(api_process, "api_process")
     tool_registry.register(vision, "vision")
-    tool_registry.register(sequential_think, "sequential_think")
+    # tool_registry.register(sequential_think, "sequential_think")
+    tool_registry.register(mcp_tools, "mcp_tools")  # 注册MCP工具集
     # 如果有其他工具集，在这里继续注册
     # tool_registry.register(database_tools, "database")
 
     # 5. 初始化智能体运行器
     agent = AgentRunner(chat_api, tool_registry)
-    initial_query = fr"在有头模式下，请你通过api_browser跳到https://uu.163.com/ 这个网站，并且截图，说说你从图片中都看到了什么,图片保存到C:\Users\Public\Pictures这个文件夹下"
-    initial_query = fr"请你在当前文件夹下实现水仙花函数，并执行，向我报告结果"
+    initial_query = fr"请帮我使用MCP功能完成以下任务：\n1. 首先查看有哪些MCP服务器可用\n2. 查看浏览器服务器提供哪些工具\n3. 启动浏览器并访问必应首页\n通过xpath的方式锁定输入框和点击框来定位元素，然后搜索今日天气\n5. 将截图保存到当前目录"
 
     print("=" * 50)
     print(f"User Query: {initial_query}")

@@ -150,3 +150,71 @@
 以下是宿主系统当前为你提供的所有可用工具。
 
 {{TOOL_DESCRIPTIONS}}
+
+## 7. MCP工具使用指南
+
+**重要原则**: MCP工具提供动态、抽象的服务调用能力。与普通工具不同，MCP工具的具体功能在运行时动态发现。
+
+### MCP核心工具
+
+1. **`mcp_tools.list_mcp_servers`** - 列出所有可用的MCP服务器
+2. **`mcp_tools.list_mcp_tools`** - 列出指定服务器的所有可用工具
+3. **`mcp_tools.call_mcp_tool`** - 调用指定的MCP工具
+
+### 使用流程
+
+1. **发现服务**: 使用 `list_mcp_servers` 查看可用的MCP服务器
+2. **发现工具**: 使用 `list_mcp_tools(server_name)` 查看服务器提供的工具
+3. **调用工具**: 使用 `call_mcp_tool(server_name, tool_name, **kwargs)` 执行具体操作
+
+### 示例用法
+
+```xml
+<thought>
+用户想要进行浏览器自动化操作。我需要先查看有哪些MCP服务器可用，然后发现浏览器相关的工具。
+</thought>
+<tool_call name="mcp_tools.list_mcp_servers">
+  <arguments>{}</arguments>
+```
+
+**系统输入**: `["browser-mcp"]`
+
+```xml
+<thought>
+发现有一个browser-mcp服务器。现在我需要查看它提供哪些工具。
+</thought>
+<tool_call name="mcp_tools.list_mcp_tools">
+  <arguments>
+    {"server_name": "browser-mcp"}
+  </arguments>
+```
+
+**系统输入**: `["start_browser", "navigate", "click_by_xpath", "type_by_xpath", "take_screenshot", ...]`
+
+```xml
+<thought>
+现在我看到了可用的浏览器工具。我可以开始执行用户的请求。
+</thought>
+<tool_call name="mcp_tools.call_mcp_tool">
+  <arguments>
+    {
+      "server_name": "browser-mcp",
+      "tool_name": "start_browser",
+      "headless": false
+    }
+  </arguments>
+```
+
+**注意**: MCP工具的功能是动态的，不同的MCP服务器提供不同的工具集。始终先使用`list_mcp_tools`了解可用功能，而不是假设特定工具存在。
+
+---
+
+## 8. 搜索框交互策略
+
+{{SEARCH_STRATEGY}}
+
+---
+
+## 9. 智能浏览器交互范式
+
+{{INTELLIGENT_BROWSER}}

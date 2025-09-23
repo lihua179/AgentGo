@@ -1,0 +1,36 @@
+{
+  "mcp_servers": {
+    "browser-mcp": {
+      "command": "python",
+      "args": ["C:/xxx/mcp_browser_server/server_complete.py"],
+      "env": {
+        "PYTHONPATH": "C:/xxx/mcp_browser_server"
+      },
+      "description": "浏览器自动化MCP服务器"
+    },
+    "filesystem-mcp": {
+      "command": "python",
+      "args": ["C:/xxx/mcp_filesystem_server/server.py"],
+      "env": {
+        "PYTHONPATH": "C:/xxx/mcp_filesystem_server"
+      },
+      "description": "文件系统操作MCP服务器",
+      "enabled": false
+    },
+    "websearch-mcp": {
+      "command": "python",
+      "args": ["C:/Work2024/aaaaai/claude_code/ai_task01/mcp_websearch_server/server.py"],
+      "env": {
+        "PYTHONPATH": "C:/xxx/mcp_websearch_server"
+      },
+      "description": "网络搜索MCP服务器",
+      "enabled": false
+    }
+  },
+  "settings": {
+    "auto_initialize": true,
+    "connection_timeout": 30,
+    "retry_attempts": 3,
+    "log_level": "INFO"
+  }
+}

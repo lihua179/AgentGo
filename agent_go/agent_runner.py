@@ -47,45 +47,89 @@ class ToolRegistry:
             if set_doc:
                 descriptions.append(f"  **描述**: {set_doc.strip()}")
 
-            for name, func in inspect.getmembers(tool_set, inspect.isfunction):
-                if name.startswith('_'):
-                    continue
+            # 特殊处理MCP工具 - 动态获取具体工具描述
+            if namespace == "mcp_tools":
+                descriptions.extend(self._generate_mcp_tool_descriptions())
+            else:
+                for name, func in inspect.getmembers(tool_set, inspect.isfunction):
+                    if name.startswith('_'):
+                        continue
 
-                # sig = inspect.signature(func)
-                doc = inspect.getdoc(func)
-                descriptions.append(f"\n  **工具: `{namespace}.{name}({doc})`**")
-                # func_desc = ""
-                # params_desc = []
-                # if doc:
-                #     lines = doc.strip().split('\n')
-                #     func_desc = doc
-                #     for line in lines[1:]:
-                #         line = line.strip()
-                #         if line.startswith(':param'):
-                #             params_desc.append(line)
-                #
-                # params = []
-                # for param in sig.parameters.values():
-                #     param_type = str(param.annotation).replace('typing.', '')
-                #     if param.annotation == inspect.Parameter.empty:
-                #         param_type = 'any'
-                #
-                #     param_str = f"{param.name}: {param_type}"
-                #     if param.default != inspect.Parameter.empty:
-                #         param_str += f" = {param.default!r}"
-                #     params.append(param_str)
-
-                # descriptions.append(f"\n  **工具: `{namespace}.{name}({', '.join(params)})`**")
-                # if func_desc:
-                #     descriptions.append(f"    - **功能**: {func_desc}")
-                # if params_desc:
-                #     descriptions.append("    - **参数**:")
-                #     for p_desc in params_desc:
-                #         descriptions.append(f"      - {p_desc.replace(':param ', '')}")
+                    doc = inspect.getdoc(func)
+                    descriptions.append(f"\n  **工具: `{namespace}.{name}({doc})`**")
 
             descriptions.append("-" * 20)
 
         return "\n".join(descriptions)
+
+    def _generate_mcp_tool_descriptions(self) -> List[str]:
+        """生成MCP工具的具体描述"""
+        mcp_descriptions = []
+
+        try:
+            # 使用简化的MCP同步调用获取工具列表
+            from .tools.mcp_simple_sync import initialize_mcp_tools_simple, list_mcp_tools_simple
+
+            # 确保MCP工具已初始化
+            initialize_mcp_tools_simple()
+
+            # 获取所有MCP工具
+            all_tools = list_mcp_tools_simple()
+
+            for server_name, tools in all_tools.items():
+                mcp_descriptions.append(f"\n  **MCP服务器: {server_name}**")
+
+                # 添加服务器级别的工具调用说明
+                mcp_descriptions.append(f"\n    **工具: `mcp_tools.call_mcp_tool(server_name='{server_name}', tool_name='工具名', **参数)`**")
+                mcp_descriptions.append(f"    - **功能**: 调用{server_name}服务器的具体工具")
+
+                # 添加可用的具体工具列表
+                mcp_descriptions.append(f"    - **可用工具**: {', '.join(tools)}")
+
+                # 添加常用工具的详细说明和智能交互指南
+                if server_name == "browser-mcp":
+                    browser_tools_desc = {
+                        "browser-start": "启动浏览器实例",
+                        "browser-stop": "停止浏览器并释放资源",
+                        "browser-navigate": "导航到指定URL",
+                        "browser-click": "点击页面元素",
+                        "browser-type-text": "在输入框中输入文本",
+                        "browser-get-element": "获取页面元素信息",
+                        "browser-get-interactive-elements": "获取页面所有可交互元素",
+                        "browser-find-elements-by-text": "根据文本内容查找元素",
+                        "browser-find-elements-by-keywords": "根据关键词查找元素",
+                        "browser-screenshot": "对当前页面截图",
+                        "browser-get-page-source": "获取页面HTML源码"
+                    }
+
+                    mcp_descriptions.append(f"    - **常用工具说明**:")
+                    for tool, desc in browser_tools_desc.items():
+                        if tool in tools:
+                            mcp_descriptions.append(f"      - `{tool}`: {desc}")
+
+                    # 添加智能浏览器交互范式指南
+                    mcp_descriptions.append(f"\n    - **智能浏览器交互范式**:")
+                    mcp_descriptions.append(f"      - **核心原则**: 先分析页面结构，再选择最佳XPath策略")
+                    mcp_descriptions.append(f"      - **推荐流程**:")
+                    mcp_descriptions.append(f"        1. 使用 `browser-get-interactive-elements` 获取所有可交互元素")
+                    mcp_descriptions.append(f"        2. 使用 `browser-get-page-source` 分析页面结构")
+                    mcp_descriptions.append(f"        3. 基于元素特征生成候选XPath（优先ID > name > class > 组合属性）")
+                    mcp_descriptions.append(f"        4. 使用 `browser-get-element` 验证元素存在性")
+                    mcp_descriptions.append(f"        5. 执行交互操作（搜索框建议：XPath点击+JavaScript输入）")
+                    mcp_descriptions.append(f"      - **通用XPath模式**:")
+                    mcp_descriptions.append(f"        - 搜索框: `//input[@type='search']`, `//input[@type='text']`, `//input[contains(@name, 'q')]`")
+                    mcp_descriptions.append(f"        - 按钮: `//button[@type='submit']`, `//input[@type='submit']`, `//button[contains(text(), '搜索')]`")
+                    mcp_descriptions.append(f"        - 链接: `//a[contains(text(), '文本')]`, `//a[@href='url']`")
+                    mcp_descriptions.append(f"      - **智能搜索策略**:")
+                    mcp_descriptions.append(f"        1. XPath点击激活: `call_mcp_tool('browser-mcp', 'browser-click', xpath='//input[@type=\\'search\\']')`")
+                    mcp_descriptions.append(f"        2. JavaScript输入: `call_mcp_tool('browser-mcp', 'browser-execute-javascript', script=\"document.querySelector('input[type=\\\\\\'search\\\\\\']').value=\\\\\\'搜索文本\\\\\\';\")`")
+                    mcp_descriptions.append(f"        3. 点击搜索: `call_mcp_tool('browser-mcp', 'browser-click', xpath='//button[@type=\\'submit\\']')`")
+
+        except Exception as e:
+            logger.error(f"生成MCP工具描述失败: {e}")
+            mcp_descriptions.append("\n    **注意**: MCP工具描述生成失败，只能使用通用接口")
+
+        return mcp_descriptions
 
     def call(self, tool_name: str, args_json: str) -> Any:
         """根据工具名称和JSON格式的参数，查找并执行工具。"""
@@ -110,7 +154,73 @@ class ToolRegistry:
             raise ValueError(f"Invalid JSON in arguments for tool '{tool_name}': {e}") from e
 
         try:
-            return func(**args)
+            # 特殊处理MCP工具
+            if namespace == "mcp_tools":
+                # 使用简化的MCP同步调用
+                from .tools.mcp_simple_sync import (
+                    call_mcp_tool_simple,
+                    list_mcp_servers_simple,
+                    list_mcp_tools_simple,
+                    initialize_mcp_tools_simple
+                )
+
+                # 根据函数名调用相应的MCP方法
+                if func_name == "call_mcp_tool":
+                    server_name = args.get("server_name")
+                    tool_name = args.get("tool_name")
+                    tool_args = {k: v for k, v in args.items()
+                               if k not in ["server_name", "tool_name"]}
+
+                    if server_name and tool_name:
+                        logger.info(f"通过简化同步调用MCP工具: {server_name}.{tool_name}")
+                        result = call_mcp_tool_simple(server_name, tool_name, **tool_args)
+                        return result
+                    else:
+                        return json.dumps({
+                            "success": False,
+                            "error": "缺少必需的server_name或tool_name参数"
+                        }, ensure_ascii=False)
+
+                elif func_name == "list_mcp_servers":
+                    servers = list_mcp_servers_simple()
+                    return json.dumps({
+                        "success": True,
+                        "servers": servers
+                    }, ensure_ascii=False)
+
+                elif func_name == "list_mcp_tools":
+                    server_name = args.get("server_name")
+                    tools = list_mcp_tools_simple(server_name)
+                    return json.dumps({
+                        "success": True,
+                        "tools": tools
+                    }, ensure_ascii=False)
+
+                elif func_name == "initialize_mcp_tools":
+                    success = initialize_mcp_tools_simple()
+                    return json.dumps({
+                        "success": success
+                    }, ensure_ascii=False)
+
+                else:
+                    return json.dumps({
+                        "success": False,
+                        "error": f"不支持的MCP工具方法: {func_name}"
+                    }, ensure_ascii=False)
+
+            # 检查是否是异步函数
+            import asyncio
+            if asyncio.iscoroutinefunction(func):
+                # 如果是异步函数，创建新的事件循环来运行
+                try:
+                    loop = asyncio.get_event_loop()
+                except RuntimeError:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                return loop.run_until_complete(func(**args))
+            else:
+                # 同步函数直接调用
+                return func(**args)
         except Exception as e:
             logger.error(f"Error calling tool '{tool_name}': {e}", exc_info=True)
             return f"Error executing tool: {e}"
@@ -221,6 +331,47 @@ class AgentRunner:
         logger.info("No specific expert prompt matched. Using 'general_problem_solver' as default.")
         return self.expert_prompts.get("general_problem_solver", "")
 
+    def _get_search_strategy_prompt(self) -> str:
+        """获取搜索框交互策略提示"""
+        try:
+            from .config.search_strategy import get_search_strategy_prompt
+            return get_search_strategy_prompt()
+        except ImportError:
+            logger.warning("搜索框交互策略模块未找到，使用默认提示")
+            return """
+当你需要进行搜索框交互操作时，特别是遇到"element not interactable"错误时，请使用以下策略：
+1. 使用XPath点击搜索框激活：call_mcp_tool_simple('browser-mcp', 'browser-click', xpath='//*[@id="kw"]')
+2. 使用JavaScript输入文本：call_mcp_tool_simple('browser-mcp', 'browser-execute-javascript', script='document.getElementById("kw").value="搜索文本";')
+3. 点击搜索按钮：call_mcp_tool_simple('browser-mcp', 'browser-click', xpath='//*[@id="su"]')
+"""
+
+    def _get_intelligent_browser_prompt(self) -> str:
+        """获取智能浏览器交互范式提示"""
+        try:
+            from .config.browser_interaction_paradigm import get_intelligent_browser_prompt
+            return get_intelligent_browser_prompt()
+        except ImportError:
+            logger.warning("智能浏览器交互范式模块未找到，使用默认提示")
+            return """
+## 智能浏览器交互范式
+
+当你需要进行浏览器交互操作时，请遵循"分析-选择-操作"的通用范式：
+
+### 核心流程：
+1. **页面加载**: 导航到目标URL并等待页面完全加载
+2. **元素发现**: 获取页面所有可交互元素并分析特征
+3. **策略选择**: 根据分析结果选择最佳定位策略
+4. **元素验证**: 验证元素存在性和可交互性
+5. **执行交互**: 使用最佳策略执行操作
+6. **结果验证**: 确认操作是否成功
+
+### 关键原则：
+- 不要使用硬编码XPath，先分析页面结构
+- 优先选择有明确ID的元素
+- 失败时尝试多种定位策略
+- 使用JavaScript绕过交互限制
+"""
+
     def _summarize_tool_result(self, tool_name: str, result: Any) -> str:
         """根据工具名称和结果，生成一个简洁的摘要。"""
         summary = f"[{str(datetime.now()).split('.')[0]}] 工具 '{tool_name}' 执行成功。[result]:{result}"
@@ -270,9 +421,18 @@ class AgentRunner:
         # --- 动态 Prompt 注入 ---
         base_system_prompt = self.chat_api.get_system_prompt()
         expert_prompt_card = self._select_expert_prompt(initial_user_query)
-        prompt_with_expert = base_system_prompt.replace("{{EXPERT_ROLE_CARD}}", expert_prompt_card)
         tool_descriptions = self.tool_registry.generate_tool_descriptions()
-        final_system_prompt = prompt_with_expert.replace("{{TOOL_DESCRIPTIONS}}", tool_descriptions)
+
+        # 添加搜索框交互策略提示
+        search_strategy_prompt = self._get_search_strategy_prompt()
+
+        # 添加智能浏览器交互范式提示
+        intelligent_browser_prompt = self._get_intelligent_browser_prompt()
+
+        prompt_with_expert = base_system_prompt.replace("{{EXPERT_ROLE_CARD}}", expert_prompt_card)
+        prompt_with_tool = prompt_with_expert.replace("{{TOOL_DESCRIPTIONS}}", tool_descriptions)
+        prompt_with_search = prompt_with_tool.replace("{{SEARCH_STRATEGY}}", search_strategy_prompt)
+        final_system_prompt = prompt_with_search.replace("{{INTELLIGENT_BROWSER}}", intelligent_browser_prompt)
         self.chat_api.update_system_prompt(final_system_prompt)
         logger.info("Final system prompt constructed and updated.")
 
@@ -351,7 +511,7 @@ class AgentRunner:
 
 if __name__ == "__main__":
     # --- 依赖项初始化 ---
-    api_key = "sk-adfd6add67614d71afdb463fb124f545"
+    api_key = "sk-xxx"
     base_url = "https://api.deepseek.com"
     model_name = "deepseek-reasoner"
 
